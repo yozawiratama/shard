@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+node_modules/
+.npm-cache/
+artifacts/
+*.user
+*.db
+*.db-wal
+*.db-shm
+**/App_Data/
+.env
+docs/sprints/*/backup/
+
+STATUS.md
+docs/lessons.md
+docs/sprints/

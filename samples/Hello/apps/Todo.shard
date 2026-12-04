@@ -1,0 +1,31 @@
+@{
+    using Demo;
+    using Shard.AspNetCore;
+    using System.ComponentModel.DataAnnotations;
+    using System.Security.Claims;
+    using Microsoft.AspNetCore.Authorization;
+    using Microsoft.AspNetCore.Mvc;
+    public record Data(string Name,List<Todo> Items);
+    public record AddInput([property:Required,StringLength(200)]string Text);
+    public record SetInput([property:Range(1,int.MaxValue)]int Id,bool Done,[property:Range(1,int.MaxValue)]int Version);
+    public record RemoveInput([property:Range(1,int.MaxValue)]int Id,[property:Range(1,int.MaxValue)]int Version);
+    [Authorize(Policy="SignedIn")]
+    public Data Load([FromServices]Repository db)=>new(User.Identity!.Name!,db.Todos(User.FindFirstValue("sub")!));
+    [Action,Authorize(Policy="SignedIn")]
+    public ShardResult Add(AddInput input,[FromServices]Repository db){db.AddTodo(User.FindFirstValue("sub")!,input.Text.Trim());return ShardResult.Refresh();}
+    [Action,Authorize(Policy="SignedIn")]
+    public ShardResult SetDone(SetInput input,[FromServices]Repository db)=>Outcome(db.SetTodo(User.FindFirstValue("sub")!,input.Id,input.Version,input.Done));
+    [Action,Authorize(Policy="SignedIn")]
+    public ShardResult Remove(RemoveInput input,[FromServices]Repository db)=>Outcome(db.SetTodo(User.FindFirstValue("sub")!,input.Id,input.Version,null));
+    private ShardResult Outcome(string result)=>result=="ok"?ShardResult.Refresh():result=="missing"?ShardResult.NotFound():ShardResult.Conflict("Tugas sudah berubah. Muat ulang dahulu.");
+}
+<script lang="ts">
+  import {Form} from '@shard/svelte';import {add,setDone,remove} from 'shard:pages/todo';import type {PageData} from 'shard:pages/todo';import Nav from '../ui/Nav.svelte';let {name,items}:PageData=$props();
+</script>
+<svelte:head><title>Todo tersimpan — Shard</title></svelte:head>
+<main><Nav {name}/><h1>Todo tersimpan</h1><p>Data ini hanya milik {name}.</p>
+<Form action={add} resetOnSuccess>{#snippet children({pending,errors})}<label for="text">Tugas baru</label><input id="text" name="text" required maxlength="200"/>{#if errors.text}<p role="alert">{errors.text}</p>{/if}<button disabled={pending}>Tambah</button>{/snippet}</Form>
+<ul>{#each items as todo(todo.id)}<li><span class:done={todo.done}>{todo.text}</span>
+<Form action={setDone}>{#snippet children({pending})}<input type="hidden" name="id" value={todo.id}/><input type="hidden" name="version" value={todo.version}/><input type="hidden" name="done" value={String(!todo.done)}/><button disabled={pending}>{todo.done?'Buka lagi':'Selesai'}</button>{/snippet}</Form>
+<Form action={remove}>{#snippet children({pending})}<input type="hidden" name="id" value={todo.id}/><input type="hidden" name="version" value={todo.version}/><button disabled={pending} aria-label={`Hapus ${todo.text}`}>Hapus</button>{/snippet}</Form></li>{:else}<li>Belum ada tugas.</li>{/each}</ul></main>
+<style>main{max-width:50rem;margin:2rem auto;padding:1rem}main :global(form),li{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center}ul{padding:0;list-style:none}li{padding:1rem 0;border-bottom:1px solid #ddd}.done{text-decoration:line-through}input:not([type=hidden]){padding:.6rem}</style>

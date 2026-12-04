@@ -1,0 +1,67 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Shard.AspNetCore;
+
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class ShardPageAttribute(string route, string key) : Attribute
+{ public string Route => route; public string Key => key; }
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class ActionAttribute : Attribute;
+public enum RenderMode { Client, Server, Prerender }
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class RenderAttribute(RenderMode mode) : Attribute { public RenderMode Mode => mode; }
+public sealed class PageNotFoundException : Exception;
+public sealed class PageRoute(HttpContext context)
+{
+    public string RequiredString(string name) => context.Request.RouteValues[name]?.ToString() ?? throw new BadHttpRequestException("Missing route value.");
+    public int RequiredInt(string name) => int.TryParse(RequiredString(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : throw new BadHttpRequestException("Invalid route integer.");
+}
+public abstract class ShardPageBase
+{
+    internal HttpContext Context { get; set; } = null!;
+    protected ClaimsPrincipal User => Context.User;
+    protected HttpContext HttpContext => Context;
+    protected PageRoute Route => new(Context);
+}
+public sealed record ShardResult(int Status, string Kind, string? Url = null, IReadOnlyDictionary<string,string>? Errors = null)
+{
+    public static ShardResult Refresh() => new(200, "refresh");
+    public static ShardResult Redirect(string url)
+    {
+        if (!LocalUrl(url)) throw new ArgumentException("Redirect must be an application-local URL.", nameof(url));
+        return new(200, "redirect", url);
+    }
+    public static ShardResult Invalid(string field, string message) => new(422,"invalid",Errors:new Dictionary<string,string>{{field,message}});
+    public static ShardResult NotFound() => new(404,"notFound");
+    public static ShardResult Conflict(string message) => new(409,"conflict",Errors:new Dictionary<string,string>{{"_form",message}});
+    internal static bool LocalUrl(string url) => url.StartsWith('/') && !url.StartsWith("//") && !url.Contains('\\') && !url.Any(char.IsControl);
+}
+public sealed class ShardOptions
+{
+    public bool ServerRendering { get; set; }
+    public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromSeconds(10);
+    public long MaxActionBytes { get; set; } = 131072;
+    public string NodeExecutable { get; set; } = "node";
+    public PwaOptions? Pwa { get; set; }
+}
+public sealed class ShardBuilder(IServiceCollection services)
+{
+    public IServiceCollection Services => services;
+    public ShardBuilder AddNodeRenderer(Action<ShardOptions>? configure = null)
+    { services.Configure<ShardOptions>(o=>{o.ServerRendering=true;configure?.Invoke(o);});return this; }
+    public ShardBuilder AddPwa(Action<PwaOptions> configure)
+    { services.Configure<ShardOptions>(o=>{o.Pwa=new();configure(o.Pwa);});return this; }
+}
+public static class ShardJson
+{
+    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
+    {
+        RespectRequiredConstructorParameters=true,
+        UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+        Converters={new Int64StringConverter(),new UInt64StringConverter(),new DecimalStringConverter()}
+    };
+}

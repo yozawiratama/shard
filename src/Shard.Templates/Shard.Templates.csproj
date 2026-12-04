@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><PackageType>Template</PackageType><PackageId>Shard.Templates</PackageId><Description>Application template for Shard.</Description><IncludeBuildOutput>false</IncludeBuildOutput><SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking><NoWarn>$(NoWarn);NU5128</NoWarn><NoDefaultExcludes>true</NoDefaultExcludes></PropertyGroup>
+  <ItemGroup><Content Include="../../templates/ShardApp/**/*" Exclude="../../templates/ShardApp/bin/**;../../templates/ShardApp/obj/**;../../templates/ShardApp/node_modules/**" Pack="true" PackagePath="content/ShardApp/" /></ItemGroup>
+</Project>

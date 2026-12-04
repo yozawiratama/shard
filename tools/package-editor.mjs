@@ -1,0 +1,6 @@
+import fs from 'node:fs/promises';import path from 'node:path';import {spawnSync} from 'node:child_process';
+const root=await fs.realpath(process.cwd()),stage=path.join(root,'artifacts/release/editor'),output=path.join(root,'artifacts/release/shard-language-0.3.0-preview.1.vsix');
+try{const resolved=await fs.realpath(stage);if(resolved!==stage||!resolved.startsWith(root+path.sep))throw new Error('Unsafe editor staging path.');await fs.rm(stage,{recursive:true});}catch(e){if(e.code!=='ENOENT')throw e;}await fs.mkdir(stage,{recursive:true});
+for(const file of ['package.json','extension.cjs','bridge.cjs','shard.tmLanguage.json'])await fs.copyFile('editor/'+file,path.join(stage,file));
+await fs.cp('editor/node_modules',path.join(stage,'vendor/node_modules'),{recursive:true});await fs.cp('src/Shard.Compiler/bin/Release/net10.0',path.join(stage,'server'),{recursive:true});await fs.copyFile('editor/README.md',path.join(stage,'README.md'));await fs.copyFile('LICENSE',path.join(stage,'LICENSE'));
+const result=spawnSync(process.execPath,[path.join(root,'node_modules/@vscode/vsce/vsce'),'package','--no-dependencies','--allow-missing-repository','--skip-license','--out',output],{cwd:stage,stdio:'inherit',windowsHide:true});if(result.status!==0)throw new Error('VSIX packaging failed: '+result.status);console.log('Packaged '+output);

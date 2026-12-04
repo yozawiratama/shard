@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup><ShardRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</ShardRoot><ShardToolRoot>$(ShardRoot)</ShardToolRoot><ShardCompiler>$(ShardRoot)/src/Shard.Compiler/bin/$(Configuration)/net10.0/Shard.Compiler.dll</ShardCompiler></PropertyGroup>
+  <ItemGroup><ProjectReference Include="$(ShardRoot)/src/Shard.Compiler/Shard.Compiler.csproj" ReferenceOutputAssembly="false" /></ItemGroup>
+  <Import Project="Shard.Common.targets" />
+</Project>

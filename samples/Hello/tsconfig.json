@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"ESNext","moduleResolution":"Bundler","allowJs":true,"checkJs":false,"strict":true,"skipLibCheck":true,"paths":{"@shard/svelte":["../../packages/svelte/index.d.ts"]}},"include":["apps/**/*.svelte","apps/**/*.shard","ui/**/*.svelte","obj/shard/shard.d.ts"]}

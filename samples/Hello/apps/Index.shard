@@ -1,0 +1,28 @@
+@{
+    public record Data(string Message);
+    private string Braces() => $"Curly {{server}} {"nested } string"}";
+    public Data Load() => new("Halo dari Shard.");
+}
+
+<script lang="ts">
+  import type { PageData } from 'shard:pages/index';
+  let { message }: PageData = $props();
+  let count = $state(0);
+</script>
+
+<svelte:head><title>Shard — Hello</title></svelte:head>
+<main>
+  <small>SHARD · FIRST LIGHT</small>
+  <h1>{message}</h1>
+  <p>C# di server. Svelte di browser. Satu halaman.</p>
+  <button onclick={() => count++}>Diklik {count} kali</button>
+  <a href="/list">Buka Todo →</a>
+</main>
+<style>
+  :global(body) { background:#f4f3ef; color:#233342; font-family:system-ui; margin:0; }
+  main { max-width:46rem; margin:8vh auto; padding:2rem; }
+  h1 { font-size:clamp(2rem,6vw,4rem); letter-spacing:-.04em; }
+  small { letter-spacing:.18em; color:#667467; }
+  button { display:block; padding:.8rem 1.3rem; margin:2rem 0; background:#365f52; color:white; border:0; border-radius:.7rem; min-height:44px; }
+  a { color:#365f52; }
+</style>

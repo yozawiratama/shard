@@ -1,0 +1,19 @@
+@{
+    using Demo;
+    using Shard.AspNetCore;
+    using System.Security.Claims;
+    using Microsoft.AspNetCore.Mvc;
+    using Microsoft.AspNetCore.Authorization;
+    public record Item(int Id,string Title,bool Published,bool CanEdit);
+    public record Data(string Name,List<Item> Posts);
+    [Authorize(Policy="Posts.Edit")]
+    public Data Load([FromServices]Repository db)
+    {var editor=User.IsInRole("Editor");return new(User.Identity!.Name!,db.Posts(User.FindFirstValue("sub")!,editor).Select(p=>new Item(p.Id,p.Title,p.Published,editor||!p.Published)).ToList());}
+    [Action,Authorize(Policy="Posts.Edit")]
+    public ShardResult Create([FromServices]Repository db)=>ShardResult.Redirect("/admin/posts/"+db.Create(User.FindFirstValue("sub")!));
+}
+<script lang="ts">import {Form} from '@shard/svelte';import {create} from 'shard:pages/admin/posts';import type {PageData} from 'shard:pages/admin/posts';import Nav from '../../ui/Nav.svelte';let {name,posts}:PageData=$props();</script>
+<svelte:head><title>Tulisan — Shard</title></svelte:head>
+<main><Nav {name}/><h1>Tulisan</h1><Form action={create}>{#snippet children({pending})}<button disabled={pending}>Buat draft</button>{/snippet}</Form>
+<ul>{#each posts as post(post.id)}<li>{#if post.canEdit}<a href={`/admin/posts/${post.id}`}>{post.title}</a>{:else}<span>{post.title}</span>{/if}<span>{post.published?'Terbit':'Draft'}</span></li>{:else}<li>Belum ada tulisan.</li>{/each}</ul></main>
+<style>main{max-width:50rem;margin:2rem auto;padding:1rem}ul{list-style:none;padding:0}li{display:flex;gap:1rem;align-items:center;border-bottom:1px solid #ddd;padding:.5rem 0}</style>

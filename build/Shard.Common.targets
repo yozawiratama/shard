@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup><ShardGenerated>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/obj/shard'))</ShardGenerated></PropertyGroup>
+  <ItemGroup><Watch Include="apps/**/*.shard;ui/**/*.svelte;package.json" /></ItemGroup>
+  <Target Name="ShardExtract" BeforeTargets="CoreCompile" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(ShardCompiler)')" Text="Shard compiler missing. Restore the Shard.Build package." />
+    <Error Condition="!Exists('$(ShardToolRoot)/tools/frontend.mjs')" Text="Shard frontend missing. Run npm install in the application directory." />
+    <Exec Command="dotnet &quot;$(ShardCompiler)&quot; extract &quot;$(MSBuildProjectDirectory)&quot; &quot;$(ShardGenerated)&quot;" />
+    <ItemGroup><Compile Include="$(ShardGenerated)/*.g.cs" /></ItemGroup>
+  </Target>
+  <Target Name="ShardFrontend" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec Command="dotnet &quot;$(ShardCompiler)&quot; types &quot;$(TargetPath)&quot; &quot;$(ShardGenerated)&quot;" />
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="node &quot;$(ShardToolRoot)/tools/frontend.mjs&quot; &quot;$(ShardGenerated)&quot; &quot;$(TargetDir)shard-assets&quot; &quot;$(TargetPath)&quot;" />
+  </Target>
+  <Target Name="ShardPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup><_ShardPublishFiles Include="$(TargetDir)shard-assets/**/*" /><ResolvedFileToPublish Include="@(_ShardPublishFiles)"><RelativePath>shard-assets/%(_ShardPublishFiles.RecursiveDir)%(_ShardPublishFiles.Filename)%(_ShardPublishFiles.Extension)</RelativePath><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></ResolvedFileToPublish></ItemGroup>
+  </Target>
+</Project>

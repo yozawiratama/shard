@@ -1,0 +1,1 @@
+{"name":"shard-app","private":true,"type":"module","scripts":{"dev":"shard dev","build":"shard build"},"devDependencies":{"@shard/svelte":"0.3.0-preview.1"}}

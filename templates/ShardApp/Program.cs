@@ -1,0 +1,11 @@
+using Shard.AspNetCore;
+using Microsoft.AspNetCore.DataProtection;
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddAuthorization();
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath,"App_Data","keys")));
+builder.Services.AddShard();
+var app = builder.Build();
+app.UseExceptionHandler("/error");
+app.MapGet("/error", () => Results.Problem("The request failed."));
+app.MapShard();
+app.Run();

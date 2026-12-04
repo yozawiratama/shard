@@ -1,0 +1,4 @@
+<Project>
+  <PropertyGroup><Version>0.3.0-preview.1</Version><PackageLicenseExpression>MIT</PackageLicenseExpression><RepositoryUrl>https://github.com/yozawiratama/shard</RepositoryUrl><Authors>Shard contributors</Authors><Deterministic>true</Deterministic><PackageReadmeFile>README.md</PackageReadmeFile></PropertyGroup>
+  <ItemGroup><None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="/" Visible="false" /></ItemGroup>
+</Project>

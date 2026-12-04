@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><PackageId>Shard.Build</PackageId><Description>Shard compiler and MSBuild integration.</Description><IncludeBuildOutput>false</IncludeBuildOutput><SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking><NoWarn>$(NoWarn);NU5128</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Shard.Compiler/Shard.Compiler.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../../build/Shard.Package.targets" Pack="true" PackagePath="buildTransitive/Shard.Build.targets" />
+    <None Include="../../build/Shard.Common.targets" Pack="true" PackagePath="buildTransitive/Shard.Common.targets" />
+  </ItemGroup>
+  <Target Name="ShardPackCompiler" BeforeTargets="_GetPackageFiles">
+    <ItemGroup><None Include="../Shard.Compiler/bin/$(Configuration)/net10.0/*" Exclude="../Shard.Compiler/bin/$(Configuration)/net10.0/*.pdb" Pack="true" PackagePath="tools/net10.0/" /></ItemGroup>
+  </Target>
+</Project>

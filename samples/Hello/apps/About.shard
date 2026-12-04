@@ -1,0 +1,11 @@
+@{
+    using Shard.AspNetCore;
+    using Microsoft.AspNetCore.Authorization;
+    public record Data(string Title,string Description);
+    [AllowAnonymous,Render(RenderMode.Prerender)]
+    public Data Load()=>new("Tentang Shard","C# di server, Svelte di browser. Mulai kecil, tumbuh tanpa mengganti fondasi.");
+}
+<script lang="ts">import type {PageData} from 'shard:pages/about';let {title,description}:PageData=$props();let count=$state(0);</script>
+<svelte:head><title>{title}</title></svelte:head>
+<main><h1>{title}</h1><p>{description}</p><button onclick={()=>count++}>Interaksi {count}</button><a href="/">Beranda</a></main>
+<style>main{max-width:50rem;margin:2rem auto;padding:1rem}button,a{margin-right:1rem}</style>

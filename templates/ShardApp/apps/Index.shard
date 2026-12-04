@@ -1,0 +1,12 @@
+@{
+    public record Data(string Message);
+    public Data Load() => new("Hello, Shard.");
+}
+<script lang="ts">
+  import type {PageData} from 'shard:pages/index';
+  let {message}: PageData = $props();
+  let count = $state(0);
+</script>
+<svelte:head><title>ShardApp</title></svelte:head>
+<main><small>SHARD</small><h1>{message}</h1><p>C# on the server. Svelte in the browser.</p><button onclick={() => count++}>Clicked {count} times</button></main>
+<style>:global(body){margin:0;font-family:system-ui;background:#f4f3ef;color:#243c32}main{max-width:52rem;margin:12vh auto;padding:1.5rem}h1{font-size:clamp(2rem,6vw,4rem)}button{font:inherit;background:#365f52;color:white;border:0;border-radius:.5rem;padding:1rem;cursor:pointer}</style>

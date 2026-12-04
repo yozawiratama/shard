@@ -1,0 +1,43 @@
+name: Shard build and release gate
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run browser and local OIDC gates
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix editor
+      - run: dotnet build samples/Hello/Hello.csproj -c Release
+      - run: npm run pack:local
+      - run: npm run test:preview -- --packages-only
+      - if: github.event_name == 'workflow_dispatch' && inputs.full
+        run: npx playwright install --with-deps chromium
+      - if: github.event_name == 'workflow_dispatch' && inputs.full
+        run: npm run test:preview -- --ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shard-${{ matrix.os }}
+          path: |
+            artifacts/release/*.*
+            artifacts/gates/*.json

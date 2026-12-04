@@ -1,0 +1,30 @@
+@{
+    using Demo;
+    using Shard.AspNetCore;
+    using System.Security.Claims;
+    using System.ComponentModel.DataAnnotations;
+    using Microsoft.AspNetCore.Authorization;
+    using Microsoft.AspNetCore.Mvc;
+    public record Data(List<Todo> Rows);
+    public record Input([property:Required,StringLength(160),Display(Name="Tugas")]string Text);
+    public record DeleteInput([property:Range(1,int.MaxValue)]int Id,[property:Range(1,int.MaxValue)]int Version);
+    [Authorize(Policy="SignedIn")]
+    public Data Load([FromServices]Repository db)=>new(db.Todos(User.FindFirstValue("sub")!));
+    [Action,Authorize(Policy="SignedIn")]
+    public ShardResult Create(Input input,[FromServices]Repository db)
+    {db.AddTodo(User.FindFirstValue("sub")!,input.Text.Trim());return ShardResult.Refresh();}
+    [Action,Authorize(Policy="SignedIn")]
+    public ShardResult Remove(DeleteInput input,[FromServices]Repository db)=>db.SetTodo(User.FindFirstValue("sub")!,input.Id,input.Version,null) switch
+    {"ok"=>ShardResult.Refresh(),"missing"=>ShardResult.NotFound(),_=>ShardResult.Conflict("Data berubah. Muat ulang halaman.")};
+}
+<script lang="ts">
+  import {ResourcePage,SchemaForm} from '@shard/svelte';
+  import {create,remove,type PageData} from 'shard:pages/resources/todos';
+  import Nav from '../../ui/Nav.svelte';
+  let {rows}:PageData=$props();
+  const columns=[{key:'text',label:'Tugas'},{key:'done',label:'Status'},{key:'actions',label:'Aksi',sortable:false}];
+</script>
+<main><Nav/><ResourcePage title="Resource Todo" description="Satu query dan action C#, form serta tabel dari Shard." {rows} {columns} {create} createLabel="Tambah tugas">
+  {#snippet cell({row,column,value})}{#if column.key==='actions'}<SchemaForm action={remove} hidden={{id:row.id,version:row.version}} submitLabel="Hapus"/>{:else}{column.key==='done'?(value?'Selesai':'Aktif'):String(value)}{/if}{/snippet}
+</ResourcePage></main>
+<style>main{max-width:58rem;margin:2rem auto;padding:1rem}</style>

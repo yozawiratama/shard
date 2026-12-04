@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <ShardCompiler>$(MSBuildThisFileDirectory)../tools/net10.0/Shard.Compiler.dll</ShardCompiler>
+    <ShardToolRoot>$(MSBuildProjectDirectory)/node_modules/@shard/svelte</ShardToolRoot>
+  </PropertyGroup>
+  <Import Project="Shard.Common.targets" />
+</Project>

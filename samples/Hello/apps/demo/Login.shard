@@ -1,0 +1,33 @@
+@{
+    using Shard.AspNetCore;
+    using System.ComponentModel.DataAnnotations;
+    using System.Security.Claims;
+    using Microsoft.AspNetCore.Authentication;
+    using Microsoft.AspNetCore.Authorization;
+    using Microsoft.AspNetCore.Mvc;
+    using Microsoft.AspNetCore.Hosting;
+    using Microsoft.Extensions.Hosting;
+    public record Data(string Name);
+    public record LoginInput([property:Required,RegularExpression("^(alice|bob|editor)$")]string Account);
+    [AllowAnonymous]
+    public Data Load([FromServices]IWebHostEnvironment environment)
+    {if(!environment.IsDevelopment())throw new PageNotFoundException();return new(User.Identity?.Name??"Belum masuk");}
+    [Action,AllowAnonymous]
+    public async Task<ShardResult> Login(LoginInput input,[FromServices]IWebHostEnvironment environment)
+    {
+        if(!environment.IsDevelopment())return ShardResult.NotFound();
+        var claims=new[]{new Claim("sub",input.Account),new Claim(ClaimTypes.Name,input.Account),new Claim(ClaimTypes.Role,input.Account=="editor"?"Editor":"Author")};
+        await HttpContext.SignInAsync("Demo",new ClaimsPrincipal(new ClaimsIdentity(claims,"Demo")));return ShardResult.Redirect("/todo");
+    }
+    [Action,Authorize(Policy="SignedIn")]
+    public async Task<ShardResult> Logout(){await HttpContext.SignOutAsync("Demo");return ShardResult.Redirect("/demo/login");}
+}
+<script lang="ts">
+  import {Form} from '@shard/svelte';import {login,logout} from 'shard:pages/demo/login';import type {PageData} from 'shard:pages/demo/login';
+  import Nav from '../../ui/Nav.svelte';let {name}:PageData=$props();
+</script>
+<svelte:head><title>Akun demo — Shard</title></svelte:head>
+<main><Nav {name}/><h1>Akun pengembangan</h1><p>Hanya tersedia dalam Development. Pilih Alice/Bob untuk Author atau Editor untuk publish.</p>
+<Form action={login}>{#snippet children({pending,errors})}<label for="account">Akun</label><select id="account" name="account"><option value="alice">Alice</option><option value="bob">Bob</option><option value="editor">Editor</option></select>{#if errors.account}<p role="alert">{errors.account}</p>{/if}<button disabled={pending}>Masuk</button>{/snippet}</Form>
+{#if name!=='Belum masuk'}<Form action={logout}>{#snippet children({pending})}<button disabled={pending}>Keluar</button>{/snippet}</Form>{/if}</main>
+<style>main{max-width:50rem;margin:2rem auto;padding:1rem}main :global(form){display:flex;gap:1rem;flex-wrap:wrap;align-items:center;margin:1rem 0}select{padding:.6rem}</style>

@@ -1,0 +1,14 @@
+@{
+    using Demo;
+    using Shard.AspNetCore;
+    using Microsoft.AspNetCore.Mvc;
+    using Microsoft.AspNetCore.Authorization;
+    public record Link(string Title,string Slug);
+    public record Data(List<Link> Posts);
+    [AllowAnonymous,Render(RenderMode.Server)]
+    public Data Load([FromServices]Repository db)=>new(db.Posts().Select(p=>new Link(p.Title,p.Slug)).ToList());
+}
+<script lang="ts">import type {PageData} from 'shard:pages/blog';import Nav from '../ui/Nav.svelte';let {posts}:PageData=$props();</script>
+<svelte:head><title>Blog — Shard</title><meta name="description" content="Contoh blog server-rendered dengan Shard."/></svelte:head>
+<main><Nav/><h1>Blog</h1>{#each posts as post(post.slug)}<article><h2><a href={`/blog/${encodeURIComponent(post.slug)}`}>{post.title}</a></h2></article>{:else}<p>Belum ada artikel terbit.</p>{/each}</main>
+<style>main{max-width:50rem;margin:2rem auto;padding:1rem}article{padding:1rem;background:white;border-radius:1rem;margin:1rem 0}</style>
