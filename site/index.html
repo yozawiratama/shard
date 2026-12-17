@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sveltazor — Svelte + C# in one .shard file</title>
+<meta name="description" content="Sveltazor (Shard) is a preview hobby framework: C# server code and Svelte UI in one .shard file, running on ASP.NET Core.">
+<meta property="og:title" content="Sveltazor — Less ceremony. More magic.">
+<meta property="og:description" content="C# server code and Svelte UI in one .shard file. 0.4 preview, hobby project.">
+<meta property="og:image" content="landing.webp">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root {
+    --ink: #1d1640;
+    --muted: #4e4870;
+    --violet: #5b3fc4;
+    --violet-deep: #2c1d74;
+    --paper: #ffffff;
+    --mist: #f4f1fd;
+    --line: #e1dbf6;
+    --code-bg: #1a1438;
+    --code-ink: #ece8ff;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  a { color: var(--violet); }
+  a:focus-visible, .button:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.25rem; }
+
+  nav { display: flex; align-items: center; gap: 1rem; padding: .75rem 0; }
+  nav .brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; color: var(--ink); text-decoration: none; min-height: 44px; }
+  nav .brand img { width: 36px; height: 36px; border-radius: 9px; }
+  nav .links { margin-left: auto; display: flex; gap: .25rem; flex-wrap: wrap; }
+  nav .links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .7rem; text-decoration: none; color: var(--muted); border-radius: .5rem; }
+  nav .links a:hover { color: var(--violet); background: var(--mist); }
+
+  header.hero { text-align: center; padding: 1rem 0 3rem; }
+  header.hero img { width: 100%; max-width: 54rem; height: auto; display: block; margin: 0 auto; }
+  .badge { display: inline-block; margin: 1rem 0 .5rem; padding: .3rem .8rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; color: var(--muted); background: var(--mist); }
+  header.hero h1 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.15; margin: .4rem 0; letter-spacing: -.02em; color: var(--violet-deep); }
+  header.hero p.lead { font-size: 1.15rem; color: var(--muted); max-width: 40rem; margin: .5rem auto 1.5rem; }
+  .actions { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+  .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 1.4rem; border-radius: .7rem; font-weight: 600; text-decoration: none; border: 2px solid var(--violet); }
+  .button.primary { background: var(--violet); color: #fff; }
+  .button.primary:hover { background: var(--violet-deep); border-color: var(--violet-deep); }
+  .button.ghost { color: var(--violet); background: #fff; }
+  .button.ghost:hover { background: var(--mist); }
+
+  section { padding: 3.5rem 0; }
+  section.alt { background: var(--mist); }
+  h2 { font-size: clamp(1.5rem, 3.5vw, 2.1rem); margin: 0 0 .75rem; letter-spacing: -.01em; color: var(--violet-deep); }
+  .sub { color: var(--muted); max-width: 44rem; margin: 0 0 1.75rem; }
+
+  .split { display: grid; grid-template-columns: 1fr; gap: 2rem; align-items: start; }
+  @media (min-width: 900px) { .split { grid-template-columns: 1.25fr 1fr; } }
+
+  pre {
+    margin: 0; padding: 1.1rem 1.25rem; overflow-x: auto;
+    background: var(--code-bg); color: var(--code-ink);
+    border-radius: .9rem; font: 14px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace;
+    tab-size: 2;
+  }
+  pre .k { color: #c9a8ff; }
+  pre .s { color: #9fe0b8; }
+  pre .c { color: #9b93c4; }
+  pre .t { color: #8cc8ff; }
+  code { font: .92em ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--mist); padding: .1em .35em; border-radius: .3em; }
+  pre code { background: none; padding: 0; font: inherit; }
+
+  ol.notes { margin: 0; padding-left: 1.25rem; }
+  ol.notes li { margin-bottom: .8rem; }
+
+  .grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+  @media (min-width: 640px) { .grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1000px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: .9rem; padding: 1.2rem 1.3rem; }
+  .card h3 { margin: 0 0 .4rem; font-size: 1.08rem; color: var(--violet-deep); }
+  .card p { margin: 0; color: var(--muted); }
+
+  .principles { display: grid; gap: 1rem 2rem; grid-template-columns: 1fr; }
+  @media (min-width: 760px) { .principles { grid-template-columns: 1fr 1fr; } }
+  .principles h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+  .principles p { margin: 0; color: var(--muted); }
+
+  ul.limits { margin: 0; padding-left: 1.2rem; color: var(--muted); }
+  ul.limits li { margin-bottom: .35rem; }
+
+  .docs { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .docs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 1px solid var(--line); border-radius: .6rem; text-decoration: none; background: #fff; }
+  .docs a:hover { border-color: var(--violet); }
+
+  footer { padding: 2.5rem 0 3rem; text-align: center; color: var(--muted); font-size: .95rem; border-top: 1px solid var(--line); }
+  footer strong { color: var(--violet-deep); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Main">
+    <a class="brand" href="#top"><img src="icon.png" alt="" width="36" height="36">Sveltazor</a>
+    <div class="links">
+      <a href="#example">Example</a>
+      <a href="#try">Try it</a>
+      <a href="#docs">Docs</a>
+      <a href="https://github.com/yozawiratama/shard">GitHub</a>
+    </div>
+  </nav>
+</div>
+
+<main id="top">
+  <header class="hero wrap">
+    <img src="landing.webp" alt="Sveltazor logo: a wizard casting light over a crystal castle" width="1400" height="700">
+    <span class="badge">0.4 preview · hobby project · actively evolving</span>
+    <h1>Less ceremony. More magic.</h1>
+    <p class="lead">C# on the server and Svelte in the browser, written together in one <code>.shard</code> file and running on ASP.NET Core.</p>
+    <div class="actions">
+      <a class="button primary" href="#try">Try it from source</a>
+      <a class="button ghost" href="https://github.com/yozawiratama/shard">View on GitHub</a>
+    </div>
+  </header>
+
+  <section id="example" class="alt">
+    <div class="wrap">
+      <h2>One page, both sides</h2>
+      <p class="sub">A persisted todo list with sign-in, validation and concurrency checks. The declarations at the top run as C# on the server; the rest is ordinary Svelte 5.</p>
+      <div class="split">
+<pre><code><span class="k">@page</span> requires SignedIn
+<span class="k">@inject</span> Repository db
+
+<span class="k">@load</span> =&gt; <span class="k">new</span> <span class="t">Data</span>(db.Todos(Owner))
+
+<span class="k">@action</span> add(text: <span class="t">string</span>(..200)) {
+    db.AddTodo(Owner, text.Trim());
+}
+
+<span class="k">@action</span> remove(id: <span class="t">int</span>(1..), version: <span class="t">int</span>(1..))
+    =&gt; Outcome(db.SetTodo(Owner, id, version, <span class="k">null</span>))
+
+<span class="k">@</span>{
+    <span class="k">public record</span> <span class="t">Data</span>(<span class="t">List</span>&lt;<span class="t">Todo</span>&gt; Items);
+    <span class="t">string</span> Owner =&gt; User.FindFirstValue(<span class="s">"sub"</span>)!;
+    <span class="t">ShardResult</span> Outcome(<span class="t">string</span> r) =&gt; r <span class="k">switch</span>
+    {
+        <span class="s">"ok"</span> =&gt; Refresh(),
+        <span class="s">"missing"</span> =&gt; NotFound(),
+        _ =&gt; Conflict(<span class="s">"Changed elsewhere. Reload first."</span>)
+    };
+}
+
+&lt;<span class="k">script</span> lang=<span class="s">"ts"</span>&gt;
+  <span class="k">import</span> { Form, Field, Submit } <span class="k">from</span> <span class="s">'@shard/svelte'</span>;
+  <span class="k">import</span> { add, remove, <span class="k">type</span> PageData } <span class="k">from</span> <span class="s">'shard:page'</span>;
+  <span class="k">let</span> { items }: PageData = $props();
+&lt;/<span class="k">script</span>&gt;
+
+&lt;<span class="t">Form</span> action={add} resetOnSuccess&gt;
+  &lt;<span class="t">Field</span> name=<span class="s">"text"</span> label=<span class="s">"New task"</span> /&gt;
+  &lt;<span class="t">Submit</span>&gt;Add&lt;/<span class="t">Submit</span>&gt;
+&lt;/<span class="t">Form</span>&gt;
+&lt;<span class="k">ul</span>&gt;
+  {#each items as todo (todo.id)}
+    &lt;<span class="k">li</span>&gt;
+      {todo.text}
+      &lt;<span class="t">Form</span> action={remove} values={{ id: todo.id, version: todo.version }}&gt;
+        &lt;<span class="t">Submit</span>&gt;Delete&lt;/<span class="t">Submit</span>&gt;
+      &lt;/<span class="t">Form</span>&gt;
+    &lt;/<span class="k">li</span>&gt;
+  {/each}
+&lt;/<span class="k">ul</span>&gt;</code></pre>
+        <ol class="notes">
+          <li><code>@page requires SignedIn</code> protects the page, its data and every action with an ASP.NET Core policy.</li>
+          <li><code>@inject</code> pulls a service from normal dependency injection.</li>
+          <li><code>@load</code> returns a typed record. The browser receives it as <code>PageData</code>, with TypeScript types generated for you.</li>
+          <li><code>@action</code> declares a typed input. Length and range rules are checked on the server, with antiforgery included.</li>
+          <li>The markup imports the actions directly. <code>&lt;Form&gt;</code>, <code>&lt;Field&gt;</code> and <code>&lt;Submit&gt;</code> handle posting, pending state and validation errors.</li>
+          <li>No fetch URLs, no duplicated DTO interfaces, no hand-written endpoints.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2>What exists today</h2>
+      <p class="sub">Everything below runs in the sample app in the repository. It is a preview: behaviour and syntax can still change.</p>
+      <div class="grid">
+        <div class="card"><h3>File routes</h3><p>Pages live in <code>apps/</code>. Dynamic segments like <code>blog/[slug].shard</code>, plus a root layout with its own data.</p></div>
+        <div class="card"><h3>Typed contracts</h3><p>Load results and action inputs become TypeScript types. <code>long</code> and <code>decimal</code> cross the boundary safely as strings.</p></div>
+        <div class="card"><h3>Native ASP.NET Core</h3><p>Dependency injection, authentication, policies and middleware work as they always do. Nothing is wrapped away.</p></div>
+        <div class="card"><h3>Forms that behave</h3><p>Validation from DataAnnotations and declared input types, antiforgery, pending state and errors next to their fields.</p></div>
+        <div class="card"><h3>Rendering options</h3><p>Client rendering by default, opt-in SSR with hydration, static prerender for public pages, and an assets-only PWA.</p></div>
+        <div class="card"><h3>Editor support</h3><p>A VS Code extension with completion, hover, diagnostics, folding and Format Document for the whole <code>.shard</code> page.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="philosophy" class="alt">
+    <div class="wrap">
+      <h2>The idea</h2>
+      <p class="sub">Great developer experience is not about writing the least code. It is about removing work that never needed to exist: repeated plumbing, duplicated contracts, disconnected layers.</p>
+      <div class="principles">
+        <div><h3>Svelte stays Svelte</h3><p>The markup is plain Svelte 5. Components, runes and scoped CSS work as usual.</p></div>
+        <div><h3>.NET stays .NET</h3><p>Server code is real C#, compiled by Roslyn into your ASP.NET Core app. It never reaches the browser.</p></div>
+        <div><h3>Magic without losing control</h3><p>You can open the generated C# for any page. Conventions should be easy to inspect, debug and step out of.</p></div>
+        <div><h3>Less ceremony, more intent</h3><p>Describe what the page needs. The framework writes the endpoint, the binding and the types.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="try">
+    <div class="wrap">
+      <h2>Try it from source</h2>
+      <p class="sub">Requires the .NET 10 SDK and Node 22.12 or newer. Packages are not published yet, so start from the repository.</p>
+<pre><code>git clone https://github.com/yozawiratama/shard.git
+cd shard
+npm ci
+dotnet build samples/Hello/Hello.csproj
+dotnet run --project samples/Hello/Hello.csproj --no-build --urls http://127.0.0.1:5088</code></pre>
+      <p class="sub" style="margin-top:1.25rem">Open <code>http://127.0.0.1:5088</code>. With <code>ASPNETCORE_ENVIRONMENT=Development</code>, <code>/demo/login</code> offers fixture accounts so you can try <code>/todo</code> and <code>/admin/posts</code>. Never use the demo login in production.</p>
+
+      <h2 style="margin-top:2.5rem">Honest limits</h2>
+      <ul class="limits">
+        <li>Sveltazor is the working name of the project. Packages, namespaces and the repository are still called Shard.</li>
+        <li>Nothing is published to NuGet, npm or the VS Code Marketplace.</li>
+        <li>Watch rebuilds and restarts the app; there is no frontend hot module reload yet.</li>
+        <li>Forms need JavaScript. Tables page and filter only the rows already loaded.</li>
+        <li>No nested route layouts, offline mutation replay or distributed session store.</li>
+        <li>No independent security review. Treat it as an experiment, not a production platform.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="docs" class="alt">
+    <div class="wrap">
+      <h2>Learn through code</h2>
+      <div class="docs">
+        <a href="https://github.com/yozawiratama/shard/blob/main/docs/01-todo-lokal.md">Local todo</a>
+        <a href="https://github.com/yozawiratama/shard/blob/main/docs/02-todo-server.md">Persisted todo</a>
+        <a href="https://github.com/yozawiratama/shard/blob/main/docs/03-blog.md">Blog</a>
+        <a href="https://github.com/yozawiratama/shard/blob/main/docs/04-kontrak-framework.md">Language and transport</a>
+        <a href="https://github.com/yozawiratama/shard/blob/main/docs/05-auth-rendering-bff.md">Auth, SSR, PWA, BFF</a>
+        <a href="https://github.com/yozawiratama/shard/blob/main/docs/06-arsitektur-dan-roadmap.md">Architecture</a>
+        <a href="https://github.com/yozawiratama/shard/blob/main/CHANGELOG.md">Changelog</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Sveltazor</strong>: where complex things feel simple.</p>
+    <p>MIT licensed hobby project · <a href="https://github.com/yozawiratama/shard">github.com/yozawiratama/shard</a> · no release schedule promises.</p>
+  </div>
+</footer>
+</body>
+</html>

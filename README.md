@@ -1,6 +1,6 @@
 # Shard
 
-**0.4 preview · hobby project · actively evolving.**
+**0.4 preview · hobby project · actively evolving.** Project site: [Sveltazor](https://yozawiratama.github.io/shard/).
 
 Shard explores a simple idea: C# server code and Svelte UI in one .shard file.
 It is a personal tool for building applications with less glue code. Feedback
