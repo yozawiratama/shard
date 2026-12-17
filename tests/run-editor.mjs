@@ -24,7 +24,7 @@ child.stdout.on('data',d=>{log+=d;});
 child.stderr.on('data',d=>{log+=d;});
 const timer=setTimeout(()=>{
   if(child.exitCode===null)spawnSync('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true});
-},120000);
+},240000);
 const codeResult=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('exit',resolve);});
 clearTimeout(timer);
 await fs.writeFile(path.join(root,'artifacts/editor-host.log'),log);

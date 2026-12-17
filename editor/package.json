@@ -2,7 +2,7 @@
   "name": "shard-language",
   "displayName": "Shard Language",
   "description": "Syntax highlighting and build/projection commands for Shard pages.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "shard-local",
   "engines": {
     "vscode": "^1.90.0"
@@ -20,7 +20,8 @@
         ],
         "extensions": [
           ".shard"
-        ]
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [

@@ -1,1 +1,289 @@
-{"scopeName":"source.shard","patterns":[{"begin":"\\A(?:\\s|\\x{FEFF})*(@\\{)","beginCaptures":{"1":{"name":"punctuation.section.embedded.begin.shard"}},"end":"\\}","contentName":"meta.embedded.block.csharp","patterns":[{"include":"#braces"},{"include":"source.cs"}]},{"begin":"<script\\b[^>]*>","end":"</script>","contentName":"meta.embedded.block.ts","patterns":[{"include":"source.ts"}]},{"begin":"<style\\b[^>]*>","end":"</style>","contentName":"meta.embedded.block.css","patterns":[{"include":"source.css"}]},{"include":"text.html.basic"}],"repository":{"braces":{"begin":"\\{","end":"\\}","patterns":[{"include":"#braces"},{"include":"source.cs"}]}}}
+{
+  "scopeName": "source.shard",
+  "patterns": [
+    {
+      "include": "#page"
+    },
+    {
+      "include": "#use"
+    },
+    {
+      "include": "#inject"
+    },
+    {
+      "include": "#load"
+    },
+    {
+      "include": "#action"
+    },
+    {
+      "begin": "^(?:\\s|\\x{FEFF})*(@\\{)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.section.embedded.begin.shard"
+        }
+      },
+      "end": "\\}",
+      "contentName": "meta.embedded.block.csharp",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "source.cs"
+        }
+      ],
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.embedded.end.shard"
+        }
+      }
+    },
+    {
+      "begin": "<script\\b[^>]*>",
+      "end": "</script>",
+      "contentName": "meta.embedded.block.ts",
+      "patterns": [
+        {
+          "include": "source.ts"
+        }
+      ]
+    },
+    {
+      "begin": "<style\\b[^>]*>",
+      "end": "</style>",
+      "contentName": "meta.embedded.block.css",
+      "patterns": [
+        {
+          "include": "source.css"
+        }
+      ]
+    },
+    {
+      "include": "text.html.basic"
+    }
+  ],
+  "repository": {
+    "braces": {
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "source.cs"
+        }
+      ]
+    },
+    "access": {
+      "patterns": [
+        {
+          "match": "\\b(dev|anyone)\\b",
+          "name": "keyword.other.access.shard"
+        },
+        {
+          "match": "\\b(render)\\s+(server|prerender)\\b",
+          "captures": {
+            "1": {
+              "name": "keyword.other.access.shard"
+            },
+            "2": {
+              "name": "constant.language.render.shard"
+            }
+          }
+        },
+        {
+          "match": "\\b(requires)\\s+([A-Za-z_][\\w.]*)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.access.shard"
+            },
+            "2": {
+              "name": "entity.name.type.policy.shard"
+            }
+          }
+        }
+      ]
+    },
+    "page": {
+      "begin": "^\\s*(@page)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.shard"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#access"
+        }
+      ]
+    },
+    "use": {
+      "match": "^\\s*(@use)\\s+([\\w.]+)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.directive.shard"
+        },
+        "2": {
+          "name": "entity.name.namespace.shard"
+        }
+      }
+    },
+    "inject": {
+      "match": "^\\s*(@inject)\\s+(\\S+)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.directive.shard"
+        },
+        "2": {
+          "name": "entity.name.type.shard"
+        },
+        "3": {
+          "name": "variable.other.readwrite.shard"
+        }
+      }
+    },
+    "load": {
+      "begin": "^\\s*(@load)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.shard"
+        }
+      },
+      "end": "(?<=\\})|(?=^\\s*(?:@|<))",
+      "patterns": [
+        {
+          "include": "#access"
+        },
+        {
+          "include": "#body"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "action": {
+      "begin": "^\\s*(@action)\\s+([A-Za-z_]\\w*)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.shard"
+        },
+        "2": {
+          "name": "entity.name.function.shard"
+        }
+      },
+      "end": "(?<=\\})|(?=^\\s*(?:@|<))",
+      "patterns": [
+        {
+          "include": "#inputs"
+        },
+        {
+          "include": "#access"
+        },
+        {
+          "include": "#body"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "inputs": {
+      "begin": "\\(",
+      "end": "\\)(?=\\s*(?:anyone|requires|=>|\\{|$))",
+      "patterns": [
+        {
+          "begin": "\\[",
+          "end": "\\]",
+          "patterns": [
+            {
+              "include": "source.cs"
+            }
+          ]
+        },
+        {
+          "match": "\\b(matches)\\s*(/(?:\\\\.|[^/\\\\])*/)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.matches.shard"
+            },
+            "2": {
+              "name": "string.regexp.shard"
+            }
+          }
+        },
+        {
+          "match": "\"(?:\\\\.|[^\"\\\\])*\"",
+          "name": "string.quoted.double.shard"
+        },
+        {
+          "match": "\\b([A-Za-z_]\\w*)(\\??)\\s*(:)",
+          "captures": {
+            "1": {
+              "name": "variable.parameter.shard"
+            },
+            "2": {
+              "name": "keyword.operator.optional.shard"
+            },
+            "3": {
+              "name": "punctuation.separator.shard"
+            }
+          }
+        },
+        {
+          "match": "\\b(string|int|long|double|decimal|bool|Guid|DateOnly|TimeOnly|DateTime|DateTimeOffset)\\b",
+          "name": "storage.type.shard"
+        },
+        {
+          "match": "-?\\d+(?:\\.\\d+)?",
+          "name": "constant.numeric.shard"
+        },
+        {
+          "match": "\\.\\.|\\|",
+          "name": "keyword.operator.shard"
+        }
+      ]
+    },
+    "body": {
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.block.begin.shard"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.block.end.shard"
+        }
+      },
+      "contentName": "meta.embedded.block.csharp",
+      "patterns": [
+        {
+          "include": "#braces"
+        },
+        {
+          "include": "source.cs"
+        }
+      ]
+    },
+    "expression": {
+      "begin": "=>",
+      "beginCaptures": {
+        "0": {
+          "name": "keyword.operator.arrow.shard"
+        }
+      },
+      "end": "(?=^\\s*(?:@|<))",
+      "contentName": "meta.embedded.block.csharp",
+      "patterns": [
+        {
+          "include": "source.cs"
+        }
+      ]
+    }
+  }
+}

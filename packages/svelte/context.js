@@ -1,6 +1,13 @@
 import {getContext} from 'svelte';
 export const CONTEXT=Symbol.for('shard.page');
+export const FORM=Symbol.for('shard.form');
 export function pageContext(){const context=getContext(CONTEXT);if(!context)throw new Error('Component must be inside a Shard page.');return context;}
+export function formContext(){const context=getContext(FORM);if(!context)throw new Error('Component must be inside a Shard <Form>.');return context;}
+// Data returned by Load in apps/_Layout.shard. Reads stay reactive: the values follow every navigation.
+export function useLayout(){
+  const context=pageContext(),data=()=>context.get().layout||{};
+  return new Proxy({},{get:(_,key)=>data()[key],has:(_,key)=>key in data(),ownKeys:()=>Reflect.ownKeys(data()),getOwnPropertyDescriptor:(_,key)=>key in data()?{value:data()[key],enumerable:true,configurable:true}:undefined});
+}
 export function actionUrl(ref,context,args){
   if(typeof ref==='string'){if(!ref.startsWith('/')||ref.startsWith('//')||ref.includes('\\'))throw new Error('Action URL must be local.');return ref;}
   const current=context.get();

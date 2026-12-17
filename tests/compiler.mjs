@@ -6,7 +6,7 @@ await run('duplicate-index',{'A.shard':'@{}<h1>A</h1>','a/Index.shard':'@{}<h1>B
 await run('parameter-collision',{'[id].shard':'@{}','[slug].shard':'@{}'},false);
 await run('duplicate-parameter',{'[id]/[id].shard':'@{}'},false);
 await run('reserved-route',{'_actions.shard':'@{}'},false);
-await run('missing-block',{'Index.shard':'<h1>No block</h1>'},false);
+await run('markup-only',{'Index.shard':'<h1>No block</h1>'},true);await run('missing-block',{'Index.shard':'Hello\n<h1>No block</h1>'},false);
 await run('malformed-block',{'Index.shard':'@{ public string Load()=>"broken;'},false);
 await run('static-state',{'Index.shard':'@{private static string UserName="";}'},false);
 await run('static-property',{'Index.shard':'@{public static string UserName{get;set;}="";}'},false);

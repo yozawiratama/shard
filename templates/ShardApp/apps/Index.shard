@@ -1,6 +1,7 @@
+@load => new Data("Hello, Shard.")
+
 @{
     public record Data(string Message);
-    public Data Load() => new("Hello, Shard.");
 }
 <script lang="ts">
   import type {PageData} from 'shard:pages/index';

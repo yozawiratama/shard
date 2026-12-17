@@ -9,5 +9,5 @@ if(command==='build'||command==='dev'||command==='publish'){
  const {prerender}=await import('./prerender.mjs');await prerender(args);
 }else if(command==='create'){
  if(!args[0]||args[0].startsWith('-'))throw new Error('Usage: shard create <project-name>');run('dotnet',['new','shard','--name',args[0],'--output',path.resolve(args[0]),...args.slice(1)]);
-}else if(command==='--version'){console.log('0.3.0-preview.1');}
-else{console.log('Shard 0.3.0-preview.1\nshard create <name>\nshard dev [dotnet watch arguments]\nshard build [dotnet arguments]\nshard publish [dotnet arguments]\nshard prerender --url <local-server> --out dist --routes /,/about');if(command)process.exitCode=1;}
+}else if(command==='--version'){console.log('0.4.0-preview.1');}
+else{console.log('Shard 0.4.0-preview.1\nshard create <name>\nshard dev [dotnet watch arguments]\nshard build [dotnet arguments]\nshard publish [dotnet arguments]\nshard prerender --url <local-server> --out dist --routes /,/about');if(command)process.exitCode=1;}

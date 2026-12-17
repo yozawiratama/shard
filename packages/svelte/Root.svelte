@@ -1,7 +1,7 @@
 <script>
   import {onMount,setContext,untrack} from 'svelte';
   import {CONTEXT} from './context.js';
-  let {initial,components}=$props();
+  let {initial,components,layout:Layout}=$props();
   let payload=$state(untrack(()=>initial));let Component=$derived(components[payload.key]);
   let error=$state('');let navigation=0;let controller;
   async function navigate(url,push=false){
@@ -27,5 +27,6 @@
   });
 </script>
 {#if error}<p role="alert">{error}</p>{/if}
-{#key payload.key+':'+payload.url.split('?')[0]}<Component {...payload.data}/>{/key}
+{#snippet page()}{#key payload.key+':'+payload.url.split('?')[0]}<Component {...payload.data}/>{/key}{/snippet}
+{#if Layout}<Layout {...(payload.layout||{})} children={page}/>{:else}{@render page()}{/if}
 <style>:global(a){display:inline-flex;align-items:center;min-height:44px}:global(button){min-width:44px;min-height:44px}</style>

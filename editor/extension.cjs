@@ -23,8 +23,19 @@ async function activate(context){
    getText:range=>range?data.frontend.slice(document.offsetAt(range.start),document.offsetAt(range.end)):data.frontend,
    save:document.save.bind(document),positionAt:document.positionAt.bind(document),offsetAt:document.offsetAt.bind(document),lineAt:document.lineAt.bind(document),validateRange:document.validateRange.bind(document),validatePosition:document.validatePosition.bind(document),getWordRangeAtPosition:document.getWordRangeAtPosition.bind(document)};
  }
- const sourceUri=uri=>uri.path.endsWith('.shard.svelte')?uri.with({path:uri.path.slice(0,-7)}):uri;
- function synchronize(document,send){const key=document.uri.toString(),snapshot=projection(document);const task=(synchronized.get(key)||Promise.resolve()).then(async()=>send(await snapshot));synchronized.set(key,task);return task;}
+ // The Svelte language server applies the project's tsconfig (paths, shard.d.ts) only to files that exist on disk.
+ // Every open .shard gets a mirror under obj/shard/editor/; tsconfig "rootDirs" keeps its relative imports working.
+ const MIRROR='/obj/shard/editor/';const mirrors=new Map();
+ function mirrorUri(uri){
+  const key=uri.toString();if(mirrors.has(key))return mirrors.get(key);let result;
+  try{const folder=vscode.workspace.getWorkspaceFolder(uri);const root=path.dirname(projectFor(uri.fsPath,folder.uri.fsPath));const relative=path.relative(root,uri.fsPath);if(relative.startsWith('..')||path.isAbsolute(relative))throw new Error('outside');result=vscode.Uri.file(path.join(root,'obj/shard/editor',relative+'.svelte'));}
+  catch{result=uri.with({path:uri.path+'.svelte'});}
+  mirrors.set(key,result);return result;
+ }
+ function writeMirror(document,text){const target=mirrorUri(document.uri);if(!target.path.includes(MIRROR))return;try{if(!fs.existsSync(target.fsPath)){fs.mkdirSync(path.dirname(target.fsPath),{recursive:true});fs.writeFileSync(target.fsPath,text);}}catch(error){output.appendLine(error.message);}}
+ function removeMirror(document){const target=mirrorUri(document.uri);if(target.path.includes(MIRROR))try{fs.rmSync(target.fsPath,{force:true});}catch{}}
+ const sourceUri=uri=>{if(!uri.path.endsWith('.shard.svelte'))return uri;const plain=uri.path.slice(0,-7),index=plain.lastIndexOf(MIRROR);return uri.with({path:index<0?plain:plain.slice(0,index)+'/'+plain.slice(index+MIRROR.length)});};
+ function synchronize(document,send){const key=document.uri.toString(),snapshot=projection(document);const task=(synchronized.get(key)||Promise.resolve()).then(async()=>{const value=await snapshot;writeMirror(document,value.getText());return send(value);});synchronized.set(key,task);return task;}
  const mapped=value=>Array.isArray(value)?value.map(mapped):value?.uri?new vscode.Location(sourceUri(value.uri),value.range):value?.targetUri?{...value,targetUri:sourceUri(value.targetUri)}:value;
  const range=item=>new vscode.Range(item.line,item.column,item.line,item.column+item.length);
  async function csharp(document,position,operation){const info=await analyze(document,position,operation);return {info,server:document.offsetAt(position)<info.serverEnd};}
@@ -34,21 +45,34 @@ async function activate(context){
  const server=path.resolve(dependencyRoot,'svelte-language-server',typeof serverMeta.bin==='string'?serverMeta.bin:Object.values(serverMeta.bin)[0]);
  client=new LanguageClient('shard-svelte','Shard Svelte',{command:'node',args:[server,'--stdio'],options:{env:{...process.env}}},{
   documentSelector:[{scheme:'file',language:'shard'}],outputChannel:output,
-  uriConverters:{code2Protocol:uri=>(uri.path.endsWith('.shard')?uri.with({path:uri.path+'.svelte'}):uri).toString(),protocol2Code:uri=>sourceUri(vscode.Uri.parse(uri))},
+  uriConverters:{code2Protocol:uri=>(uri.path.endsWith('.shard')?mirrorUri(uri):uri).toString(),protocol2Code:uri=>sourceUri(vscode.Uri.parse(uri))},
   middleware:{
    async sendRequest(type,param,token,next){if(param?.textDocument?.uri)await synchronized.get(sourceUri(vscode.Uri.parse(param.textDocument.uri)).toString());return next(type,param,token);},
    async didOpen(document,next){try{await synchronize(document,next);void report(document);}catch(e){output.appendLine(e.message);}},
    async didChange(event,next){try{await synchronize(event.document,document=>client.sendNotification('textDocument/didChange',{textDocument:{uri:client.code2ProtocolConverter.asUri(document.uri),version:document.version},contentChanges:[{text:document.getText()}]}));void report(event.document);}catch(e){output.appendLine(e.message);}},
-   async didClose(document,next){try{return next(await projection(document));}catch{}},
+   async didClose(document,next){try{return await next(await projection(document));}catch{}finally{removeMirror(document);}},
    handleDiagnostics(uri,items,next){next(sourceUri(uri),items);},
    async provideCompletionItem(document,position,request,token,next){
-    try{const {info,server}=await csharp(document,position,'completion');if(server)return(info.completions||[]).map(item=>{const value=new vscode.CompletionItem(item.label);value.detail=item.detail;return value;});return next(await projection(document),position,request,token);}catch(e){output.appendLine(e.message);return[];}
+    try{const {info,server}=await csharp(document,position,'completion');if(server)return(info.completions||[]).map(item=>{const value=new vscode.CompletionItem(item.label);value.detail=item.detail;if(item.snippet)value.insertText=new vscode.SnippetString(item.snippet);if(typeof item.length==='number'){value.kind=vscode.CompletionItemKind.Keyword;value.range=new vscode.Range(document.positionAt(item.start),document.positionAt(item.start+item.length));}return value;});return next(await projection(document),position,request,token);}catch(e){output.appendLine(e.message);return[];}
    },
-   async provideHover(document,position,token,next){try{const {info,server}=await csharp(document,position,'hover');if(server)return info.hover?new vscode.Hover(new vscode.MarkdownString().appendCodeblock(info.hover,'csharp')):null;return next(await projection(document),position,token);}catch{return null;}},
+   async provideHover(document,position,token,next){try{const {info,server}=await csharp(document,position,'hover');if(server){if(!info.hover&&!info.note)return null;const text=new vscode.MarkdownString();if(info.hover)text.appendCodeblock(info.hover,'csharp');if(info.note)text.appendMarkdown(info.note);return new vscode.Hover(text);}return next(await projection(document),position,token);}catch{return null;}},
    async provideDefinition(document,position,token,next){try{const {info,server}=await csharp(document,position,'definition');if(server)return(info.definitions||[]).map(d=>new vscode.Location(vscode.Uri.file(d.file),range(d)));return mapped(await next(await projection(document),position,token));}catch{return[];}},
    async provideReferences(document,position,request,token,next){try{return mapped(await next(await projection(document),position,request,token));}catch{return[];}},
    async provideRenameEdits(document,position,name,token,next){try{const {info,server}=await csharp(document,position,'rename');const edit=new vscode.WorkspaceEdit();if(server){for(const item of info.edits||[])edit.replace(vscode.Uri.file(item.file),range(item),name);return edit;}const result=await next(await projection(document),position,name,token);if(result)for(const [uri,edits]of result.entries())edit.set(sourceUri(uri),edits);return edit;}catch{return null;}},
-   provideDocumentFormattingEdits(){return[];},provideDocumentRangeFormattingEdits(){return[];}
+   // The Svelte server folds the markup only; the server part's bodies fold through the Shard worker.
+   async provideFoldingRanges(document,context,token,next){let svelte=[],shard=[];try{svelte=await next(await projection(document),context,token)||[];}catch{}try{shard=((await analyze(document,0,'folding')).folds||[]).map(f=>new vscode.FoldingRange(f.start,f.end,vscode.FoldingRangeKind.Region));}catch(e){output.appendLine(e.message);}return [...shard,...svelte];},
+   // Format Document: the Shard worker formats declarations and C# (or declines when the page does not parse),
+   // Prettier with the Svelte plugin formats the markup. A project Prettier config wins over Shard's defaults.
+   async provideDocumentFormattingEdits(document){try{
+    const original=document.getText();const result=await analyze(document,0,'format');if(typeof result.text!=='string')return[];
+    let text=result.text;const markup=text.slice(result.markupStart);
+    if(markup.trim())try{
+     const formatted=await require('./markup.cjs').formatMarkup(markup,document.uri.fsPath,document.eol===vscode.EndOfLine.CRLF);
+     text=text.slice(0,result.markupStart)+formatted;
+    }catch(e){output.appendLine('Markup not formatted: '+e.message);}
+    return text===original?[]:[vscode.TextEdit.replace(new vscode.Range(document.positionAt(0),document.positionAt(original.length)),text)];
+   }catch(e){output.appendLine(e.message);return[];}},
+   provideDocumentRangeFormattingEdits(){return[];}
   }
  });
  await client.start();context.subscriptions.push({dispose:()=>client.stop()});

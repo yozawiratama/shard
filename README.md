@@ -1,6 +1,6 @@
 # Shard
 
-**0.3 preview · hobby project · actively evolving.**
+**0.4 preview · hobby project · actively evolving.**
 
 Shard explores a simple idea: C# server code and Svelte UI in one .shard file.
 It is a personal tool for building applications with less glue code. Feedback
@@ -8,15 +8,19 @@ from real projects drives development; APIs and tooling can change between previ
 Developer experience is still being improved. This is not a stable1.0 release.
 
 ```svelte
+@load => new Data("Hello, Shard.")
+
 @{
     public record Data(string Message);
-    public Data Load() => new("Hello, Shard.");
 }
+
 <script lang="ts">
   import type {PageData} from 'shard:pages/index';
   let {message}: PageData = $props();
+  let count = $state(0);
 </script>
 <h1>{message}</h1>
+<button onclick={() => count++}>{count}</button>
 ```
 
 ## Try it from source
@@ -42,16 +46,18 @@ Then try /todo, /resources/todos and /admin/posts. Never use the demo login in p
 
 ## What exists
 
-- File routes, explicit Load(), typed DTO props and actions.
+- File routes and `@page`, `@use`, `@inject`, `@load`, `@action` declarations with typed input.
+- Root layout, `<Form>`, `<Submit>`, `<Field>` and `<FieldError>`.
 - ASP.NET Core DI/auth/policies, forms, validation and antiforgery.
 - Experiments with SSR/hydration, static prerender, PWA and OIDC BFF.
 - Persisted Todo/blog examples and optional resource components.
-- Local NuGet/npm/template packaging and a VS Code extension.
+- Local NuGet/npm/template packaging.
+- A VS Code extension with completion, hover, folding and Format Document.
 
 ## Current limits
 
-Watch rebuilds/restarts the app; frontend HMR and mixed C#/Svelte formatting are
-not available. Editor support is partial. Forms require JavaScript. Table paging
+Watch rebuilds/restarts the app; frontend HMR is not available. Editor support
+is partial: no range formatting or format on type. Forms require JavaScript. Table paging
 works on loaded rows. Nested route layouts, offline mutation replay and a
 distributed BFF store are not implemented. SQLite BFF supports one host only.
 NuGet/npm/Marketplace packages are not published; start from source.

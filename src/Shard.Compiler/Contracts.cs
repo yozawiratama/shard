@@ -20,30 +20,74 @@ public static class Contracts
             var load=type.GetMethod("Load",BindingFlags.Public|BindingFlags.Instance);
             var result=Unwrap(load?.ReturnType);var actions=new List<object>();var exports="";var actionTypes=new List<string>();
             if(result is not null)RequireDto(result,"Load return");
+            if(load is not null)RequireServices(load,key);
             foreach(var method in type.GetMethods(BindingFlags.Public|BindingFlags.Instance).Where(m=>m.CustomAttributes.Any(a=>a.AttributeType.FullName=="Shard.AspNetCore.ActionAttribute")))
             {
-                var inputs=method.GetParameters().Where(p=>p.ParameterType!=typeof(CancellationToken)&&!p.CustomAttributes.Any(a=>a.AttributeType.FullName=="Microsoft.AspNetCore.Mvc.FromServicesAttribute")).ToArray();
-                if(inputs.Length>1)throw new ArgumentException("Action supports one input DTO: "+method.Name);
-                var actionName=JsonNamingPolicy.CamelCase.ConvertName(method.Name);var input=inputs.FirstOrDefault()?.ParameterType;
+                var parameters=method.GetParameters();
+                var dtos=parameters.Where(p=>Kind(p)=="dto").ToArray();var values=parameters.Where(p=>Kind(p)=="value").ToArray();
+                if(dtos.Length>1)throw new ArgumentException("Action supports one input DTO: "+method.Name);
+                if(dtos.Length==1&&values.Length>0)throw new ArgumentException("Action input is either one record or plain parameters, not both: "+method.Name);
+                var actionName=JsonNamingPolicy.CamelCase.ConvertName(method.Name);var input=dtos.FirstOrDefault()?.ParameterType;
                 if(actionName=="useActions")throw new ArgumentException("Action name useActions is reserved for the generated helper.");
                 if(Unwrap(method.ReturnType)?.FullName!="Shard.AspNetCore.ShardResult")throw new ArgumentException("Action must return ShardResult: "+method.Name);
                 if(input is not null)RequireDto(input,"Action input");
-                var fields=input is null?Array.Empty<object>():input.GetProperties().Where(Visible).Select(p=>new{name=Name(p),type=FieldType(p),required=p.CustomAttributes.Any(a=>a.AttributeType==typeof(RequiredAttribute)),maxLength=p.GetCustomAttribute<StringLengthAttribute>()?.MaximumLength??p.GetCustomAttribute<MaxLengthAttribute>()?.Length,label=p.GetCustomAttribute<DisplayAttribute>()?.GetName()??p.Name,min=p.GetCustomAttribute<RangeAttribute>()?.Minimum.ToString(),max=p.GetCustomAttribute<RangeAttribute>()?.Maximum.ToString()}).Cast<object>().ToArray();
+                if(values.GroupBy(p=>JsonNamingPolicy.CamelCase.ConvertName(p.Name!)).Any(g=>g.Count()>1))throw new ArgumentException("Action parameter names collide: "+method.Name);
+                var fields=input is not null
+                    ?input.GetProperties().Where(Visible).Select(p=>Field(Name(p),p.Name,p.PropertyType,Attributes(p))).ToArray()
+                    :values.Select(p=>Field(JsonNamingPolicy.CamelCase.ConvertName(p.Name!),char.ToUpperInvariant(p.Name![0])+p.Name[1..],p.ParameterType,p.GetCustomAttributes().ToArray())).ToArray();
                 actions.Add(new{name=actionName,fields});
+                var inputType=input is not null?Ts(input,0):values.Length==0?"Record<string, never>":"{ "+string.Join("; ",values.Select(p=>JsonSerializer.Serialize(JsonNamingPolicy.CamelCase.ConvertName(p.Name!))+(p.HasDefaultValue?"?":"")+": "+Ts(p.ParameterType,1,Nullability.Create(p))))+" }";
                 var local="_action"+actionTypes.Count;
-                exports+="const "+local+": import('@shard/svelte').ActionRef<"+(input is null?"Record<string, never>":Ts(input,0))+">; export { "+local+" as "+JsonSerializer.Serialize(actionName)+" };\n";
+                exports+="const "+local+": import('@shard/svelte').ActionRef<"+inputType+">; export { "+local+" as "+JsonSerializer.Serialize(actionName)+" };\n";
                 actionTypes.Add(JsonSerializer.Serialize(actionName)+": typeof "+local);
             }
             declarations+="declare module "+JsonSerializer.Serialize("shard:pages/"+key)+" { export type PageData = "+(result is null?"Record<string, never>":Ts(result,0))+"; "+exports+"export function useActions(): ReturnType<typeof import('@shard/svelte').bindActions<{"+string.Join(";",actionTypes)+"}>>; }\n";
             contracts.Add(new{key,route,actions});
         }
+        var layoutData="Record<string, never>";var layoutPath=Path.Combine(output,"layout.json");
+        if(File.Exists(layoutPath))
+        {
+            var layoutType=assembly.GetType(JsonDocument.Parse(File.ReadAllText(layoutPath)).RootElement.GetProperty("type").GetString()!,true)!;
+            var layoutLoad=layoutType.GetMethod("Load",BindingFlags.Public|BindingFlags.Instance);var layoutResult=Unwrap(layoutLoad?.ReturnType);
+            if(layoutLoad is not null)RequireServices(layoutLoad,"_layout");
+            if(layoutLoad?.CustomAttributes.Any(a=>a.AttributeType.GetInterfaces().Any(i=>i.FullName=="Microsoft.AspNetCore.Authorization.IAuthorizeData"))==true)throw new ArgumentException("_Layout Load runs for every page and cannot carry authorization; authorize pages explicitly.");
+            if(layoutResult is not null){RequireDto(layoutResult,"Layout Load return");layoutData=Ts(layoutResult,0);}
+        }
+        declarations+="declare module \"shard:layout\" { export type LayoutData = "+layoutData+"; export type LayoutProps = LayoutData & { children: import('svelte').Snippet }; export function useLayout(): LayoutData; }\n";
         Generator.Write(Path.Combine(output,"shard.d.ts"),declarations);Generator.Write(Path.Combine(output,"contracts.json"),JsonSerializer.Serialize(contracts));
+    }
+    // Static rule shared with the runtime (Binding.cs): plain values and records are request input,
+    // everything else is a service. It never depends on what happens to be registered in DI.
+    static string Kind(ParameterInfo p)
+    {
+        var type=p.ParameterType;
+        if(type==typeof(CancellationToken))return "cancellation";
+        if(p.CustomAttributes.Any(a=>a.AttributeType.FullName=="Microsoft.AspNetCore.Mvc.FromServicesAttribute"))return "service";
+        if(Simple(type)||type!=typeof(string)&&type.GetInterfaces().Append(type).Any(i=>i==typeof(System.Collections.IEnumerable)))return "value";
+        if(type.IsValueType||type.GetMethod("<Clone>$",BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance) is not null)return "dto";
+        return "service";
+    }
+    static bool Simple(Type type){type=Nullable.GetUnderlyingType(type)??type;return type.IsPrimitive||type.IsEnum||type==typeof(string)||type==typeof(decimal)||type==typeof(Guid)||type==typeof(DateOnly)||type==typeof(TimeOnly)||type==typeof(DateTime)||type==typeof(DateTimeOffset);}
+    static void RequireServices(MethodInfo load,string key){if(load.GetParameters().Any(p=>Kind(p) is "value" or "dto"))throw new ArgumentException("Load takes services only (page "+key+"); read route values with Route and put input on an Action.");}
+    // Validation and display attributes on a positional record parameter count for its property.
+    static Attribute[] Attributes(PropertyInfo p)
+    {
+        var own=p.GetCustomAttributes().ToList();
+        var parameter=p.DeclaringType?.GetConstructors().OrderByDescending(c=>c.GetParameters().Length).FirstOrDefault()?.GetParameters().FirstOrDefault(c=>c.Name==p.Name);
+        if(parameter is not null)own.AddRange(parameter.GetCustomAttributes().Where(a=>!own.Any(o=>o.GetType()==a.GetType())));
+        return own.ToArray();
+    }
+    static object Field(string name,string clrName,Type type,Attribute[] attributes)
+    {
+        var range=attributes.OfType<RangeAttribute>().FirstOrDefault();
+        var options=attributes.OfType<AllowedValuesAttribute>().FirstOrDefault()?.Values.Where(v=>v is not null).Select(v=>Convert.ToString(v,System.Globalization.CultureInfo.InvariantCulture)!).ToArray();
+        return new{name,type=FieldType(type,attributes,options),required=attributes.Any(a=>a is RequiredAttribute),maxLength=attributes.OfType<StringLengthAttribute>().FirstOrDefault()?.MaximumLength??attributes.OfType<MaxLengthAttribute>().FirstOrDefault()?.Length,label=attributes.OfType<DisplayAttribute>().FirstOrDefault()?.GetName()??clrName,min=range?.Minimum.ToString(),max=range?.Maximum.ToString(),options};
     }
     static Type? Unwrap(Type? t)=>t?.IsGenericType==true&&(t.GetGenericTypeDefinition()==typeof(Task<>)||t.GetGenericTypeDefinition()==typeof(ValueTask<>))?t.GenericTypeArguments[0]:t;
     static void RequireDto(Type t,string where){if(t.IsPrimitive||t.IsEnum||t.Namespace=="System"||t.GetInterfaces().Any(i=>i==typeof(System.Collections.IEnumerable)))throw new ArgumentException(where+" must be a named DTO with public properties: "+t);}
     static bool Visible(PropertyInfo p)=>p.GetMethod?.IsPublic==true&&!p.GetMethod.IsStatic&&p.GetIndexParameters().Length==0&&p.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition!=JsonIgnoreCondition.Always;
     static string Name(PropertyInfo p)=>p.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name??JsonNamingPolicy.CamelCase.ConvertName(p.Name);
-    static string FieldType(PropertyInfo p){var t=Nullable.GetUnderlyingType(p.PropertyType)??p.PropertyType;if(t==typeof(bool))return "checkbox";if(t==typeof(int)||t==typeof(double)||t==typeof(float)||t==typeof(short)||t==typeof(byte))return "number";if(t!=typeof(string)&&t!=typeof(Guid)&&t!=typeof(long)&&t!=typeof(decimal)&&t!=typeof(DateOnly))return "unsupported";if(t==typeof(DateOnly))return "date";if(p.GetCustomAttribute<EmailAddressAttribute>() is not null)return "email";if(p.GetCustomAttribute<UrlAttribute>() is not null)return "url";return p.GetCustomAttribute<DataTypeAttribute>()?.DataType==DataType.MultilineText?"textarea":"text";}
+    static string FieldType(Type type,Attribute[] attributes,string[]? options){var t=Nullable.GetUnderlyingType(type)??type;if(t==typeof(bool))return "checkbox";if(t==typeof(string)&&options is {Length:>0})return "select";if(t==typeof(int)||t==typeof(double)||t==typeof(float)||t==typeof(short)||t==typeof(byte))return "number";if(t!=typeof(string)&&t!=typeof(Guid)&&t!=typeof(long)&&t!=typeof(decimal)&&t!=typeof(DateOnly))return "unsupported";if(t==typeof(DateOnly))return "date";if(attributes.Any(a=>a is EmailAddressAttribute))return "email";if(attributes.Any(a=>a is UrlAttribute))return "url";return attributes.OfType<DataTypeAttribute>().FirstOrDefault()?.DataType==DataType.MultilineText?"textarea":"text";}
     static string Ts(Type type,int depth,NullabilityInfo? nullability=null)
     {
         if(depth>12)throw new ArgumentException("Recursive/deep DTO requires an explicit bounded projection.");

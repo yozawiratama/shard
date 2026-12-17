@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup><ShardGenerated>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/obj/shard'))</ShardGenerated></PropertyGroup>
   <ItemGroup><Watch Include="apps/**/*.shard;ui/**/*.svelte;package.json" /></ItemGroup>
-  <Target Name="ShardExtract" BeforeTargets="CoreCompile" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
+  <Target Name="ShardExtract" BeforeTargets="BeforeCompile" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true'">
     <Error Condition="!Exists('$(ShardCompiler)')" Text="Shard compiler missing. Restore the Shard.Build package." />
     <Error Condition="!Exists('$(ShardToolRoot)/tools/frontend.mjs')" Text="Shard frontend missing. Run npm install in the application directory." />
     <Exec Command="dotnet &quot;$(ShardCompiler)&quot; extract &quot;$(MSBuildProjectDirectory)&quot; &quot;$(ShardGenerated)&quot;" />

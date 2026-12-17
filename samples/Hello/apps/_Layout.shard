@@ -1,0 +1,28 @@
+@load => new Data(User.Identity?.Name ?? "Pengunjung", User.Identity?.IsAuthenticated == true)
+
+@{
+    public record Data(string Name, bool SignedIn);
+}
+<script lang="ts">
+  import type { LayoutProps } from 'shard:layout';
+  import Nav from '../ui/Nav.svelte';
+
+  let { name, children }: LayoutProps = $props();
+</script>
+
+<main>
+  <Nav {name} />
+  {@render children()}
+</main>
+
+<style>
+  :global(body) { background: #f4f3ef; color: #233342; font-family: system-ui; margin: 0; }
+  main { max-width: 50rem; margin: 2rem auto; padding: 1rem; }
+  :global {
+    form.row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; margin: 1rem 0; }
+    form.row input:not([type=hidden]), form.row select { box-sizing: border-box; min-height: 2.75rem; padding: .6rem; }
+    form.stack label, form.stack input:not([type=hidden]), form.stack textarea { display: block; }
+    form.stack input:not([type=hidden]), form.stack textarea { box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: .6rem; margin: .4rem 0 1rem; }
+    form.stack button { padding: .7rem 1rem; }
+  }
+</style>

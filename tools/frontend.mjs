@@ -17,8 +17,11 @@ const contracts=JSON.parse(await fs.readFile(path.join(generated,'contracts.json
 const packageRoot=await fs.realpath(fileURLToPath(new URL('../packages/svelte/',import.meta.url)));
 const rootComponent=path.join(packageRoot,'Root.svelte').replaceAll('\\','/');
 const buildId='SHARD_BUILD_ID_PLACEHOLDER_495a59e4';
-const imports=pages.map((p,i)=>`import Page${i} from ${JSON.stringify('./'+p.component)};`).join('\n');
-const components='{'+pages.map((p,i)=>`${JSON.stringify(p.key)}:Page${i}`).join(',')+'}';
+// apps/_Layout.shard, when present, wraps every page.
+const layout=await fs.readFile(path.join(generated,'layout.json'),'utf8').then(JSON.parse,()=>null);
+const sources=layout?[...pages,layout]:pages;
+const imports=pages.map((p,i)=>`import Page${i} from ${JSON.stringify('./'+p.component)};`).join('\n')+(layout?`\nimport Layout from ${JSON.stringify('./'+layout.component)};`:'');
+const components='{'+pages.map((p,i)=>`${JSON.stringify(p.key)}:Page${i}`).join(',')+'}'+(layout?',layout:Layout':'');
 await fs.writeFile(path.join(generated,'entry.js'),`import {mount,hydrate} from 'svelte';import Root from ${JSON.stringify(rootComponent)};${imports}\nconst payload=JSON.parse(document.querySelector('#shard-data').textContent);if(payload.buildId!==${JSON.stringify(buildId)})throw new Error('Shard build mismatch');(payload.ssr?hydrate:mount)(Root,{target:document.querySelector('#app'),props:{initial:payload,components:${components}}});`);
 await fs.writeFile(path.join(generated,'server-entry.js'),`import {render} from 'svelte/server';import Root from ${JSON.stringify(rootComponent)};${imports}\nexport async function renderPage(payload){if(payload.buildId!==${JSON.stringify(buildId)})throw new Error('Build mismatch');const result=await render(Root,{props:{initial:payload,components:${components}}});return {body:result.body,head:result.head};}`);
 const projectRoot=path.resolve(generated,'../..');
@@ -26,13 +29,20 @@ function shardPlugin(){
   return {
     name:'shard',enforce:'pre',
     resolveId(id,importer){
-      if(id.startsWith('shard:pages/'))return '\0'+id;
+      if(id.startsWith('shard:pages/')||id==='shard:layout')return '\0'+id;
+      if(id==='shard:page'){
+        // A page's own actions: the compiler knows which page is importing.
+        const self=importer&&pages.find(p=>p.component===path.basename(importer.split('?')[0]));
+        if(!self)throw new Error("'shard:page' can only be imported from a .shard page; use 'shard:pages/<route>' elsewhere.");
+        return '\0shard:pages/'+self.key;
+      }
       if(id.startsWith('.')&&!id.includes('?')&&importer&&!importer.includes('?')){
-        const page=pages.find(p=>p.component===path.basename(importer));
+        const page=sources.find(p=>p.component===path.basename(importer));
         if(page)return path.resolve(projectRoot,path.dirname(page.source),id).replaceAll('\\','/');
       }
     },
     load(id){
+      if(id==='\0shard:layout')return `export {useLayout} from '@shard/svelte';`;
       if(!id.startsWith('\0shard:pages/'))return;
       const key=id.slice('\0shard:pages/'.length),page=contracts.find(p=>p.key===key);
       if(!page)throw new Error('Unknown Shard page '+key);
@@ -44,7 +54,7 @@ function shardPlugin(){
   };
 }
 const base={configFile:false,root:process.cwd(),resolve:{alias:{'@shard/svelte':path.join(packageRoot,'index.js')}},plugins:[shardPlugin(),svelte()],build:{sourcemap:false,cssCodeSplit:false,target:'es2022'}};
-async function compile(config){try{return await build(config);}catch(error){const location=error.loc||error.start||{},file=error.id||error.filename||location.file||'';const page=pages.find(p=>p.component===path.basename(file.split('?')[0]));if(page)console.error(path.join(projectRoot,page.source)+`(${location.line||1},${(location.column||0)+1}): error SHARD200: ${error.message}`);throw error;}}
+async function compile(config){try{return await build(config);}catch(error){const location=error.loc||error.start||{},file=error.id||error.filename||location.file||'';const page=sources.find(p=>p.component===path.basename(file.split('?')[0]));if(page)console.error(path.join(projectRoot,page.source)+`(${location.line||1},${(location.column||0)+1}): error SHARD200: ${error.message}`);throw error;}}
 await compile({...base,build:{...base.build,outDir:path.join(output,'public'),emptyOutDir:true,rollupOptions:{input:path.join(generated,'entry.js'),output:{entryFileNames:'app.js',assetFileNames:a=>a.names?.some(n=>n.endsWith('.css'))?'style.css':'assets/[name]-[hash][extname]'}}}});
 await compile({...base,plugins:[shardPlugin(),svelte()],ssr:{noExternal:true},build:{...base.build,ssr:path.join(generated,'server-entry.js'),outDir:path.join(output,'server'),emptyOutDir:true,rollupOptions:{output:{entryFileNames:'render.mjs'}}}});
 await fs.copyFile(fileURLToPath(new URL('./renderer.mjs',import.meta.url)),path.join(output,'server/renderer.mjs'));
